@@ -1,5 +1,6 @@
 // Prüft die fertig gebaute App in einem echten Chrome mit künstlichem Mikrofon.
 // Aufruf: npm run pruefe:browser            (optional: Ordner für Bildschirmfotos dahinter)
+// Veröffentlichte App prüfen: vorher die Umgebungsvariable ADRESSE auf ihre Adresse setzen.
 // Ersetzt keinen Test am Handy: Mikrofon, Lautsprecher und Browser sind dort anders.
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -317,7 +318,8 @@ try {
   fertigeApp = await preview({ base: '/lauschling/', preview: { port: 0, strictPort: false }, logLevel: 'warn' });
   quellen = await createServer({ server: { port: 0, strictPort: false }, logLevel: 'warn' });
   await quellen.listen();
-  const url = fertigeApp.resolvedUrls.local[0];
+  const url = process.env.ADRESSE ?? fertigeApp.resolvedUrls.local[0];
+  console.log(`Geprüft wird ${url}`);
   const laeufe = await Promise.allSettled([
     aufnehmenUndAbspielen(`${url}?stunde=12`),
     ohneErlaubnis(`${url}?stunde=22`),
