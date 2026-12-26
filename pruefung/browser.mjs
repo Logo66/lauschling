@@ -192,6 +192,8 @@ async function aufnehmenUndAbspielen(url) {
     });
     await chrome.oeffne(url);
     pruefe('Start zeigt das Ei und einen Knopf', await chrome.zustand('start'));
+    pruefe('Ei wird in 3D gezeichnet', (await chrome.rechne("document.querySelector('#app').dataset.grafik")) === '3d');
+    await warte(500);
     await chrome.foto('1-start');
     pruefe('Vor dem ersten Tippen bleibt das Mikrofon aus', (await chrome.rechne('spuren.length')) === 0);
 
@@ -311,13 +313,14 @@ let fertigeApp;
 let quellen;
 try {
   await build({ logLevel: 'warn' });
-  fertigeApp = await preview({ preview: { port: 0, strictPort: false }, logLevel: 'warn' });
+  // In einem Unterordner, so wie die App später auch auf dem Server liegt
+  fertigeApp = await preview({ base: '/lauschling/', preview: { port: 0, strictPort: false }, logLevel: 'warn' });
   quellen = await createServer({ server: { port: 0, strictPort: false }, logLevel: 'warn' });
   await quellen.listen();
   const url = fertigeApp.resolvedUrls.local[0];
   const laeufe = await Promise.allSettled([
-    aufnehmenUndAbspielen(url),
-    ohneErlaubnis(url),
+    aufnehmenUndAbspielen(`${url}?stunde=12`),
+    ohneErlaubnis(`${url}?stunde=22`),
     stummesMikrofon(url),
     lautstaerke(quellen.resolvedUrls.local[0]),
   ]);

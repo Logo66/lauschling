@@ -1,3 +1,4 @@
+import { baueSzene, stimmungUm } from './bild/szene.js';
 import { texte } from './texte/index.js';
 import { anzeigePegel, effektivwert, istStille } from './ton/klang.js';
 import { nimmAuf } from './ton/aufnahme.js';
@@ -5,12 +6,23 @@ import { holeKontext, spiele } from './ton/wiedergabe.js';
 
 const app = document.querySelector('#app');
 const meldung = document.querySelector('#meldung');
-const spur = document.querySelector('#spur');
 const haupt = document.querySelector('#haupt');
 const neben = document.querySelector('#neben');
 
-const STRICHE = 36;
-spur.append(...Array.from({ length: STRICHE }, () => document.createElement('i')));
+// Zum Ausprobieren: ?stunde=22 an die Adresse hängen zeigt die Nacht.
+const stunde = Number(new URLSearchParams(location.search).get('stunde') ?? new Date().getHours());
+const szene = baueSzene({
+  hinten: document.querySelector('#hinten'),
+  ei: document.querySelector('#ei'),
+  vorne: document.querySelector('#vorne'),
+  unten: document.querySelector('#unten'),
+  stimmung: stimmungUm(stunde),
+});
+app.dataset.grafik = szene.mit3d ? '3d' : 'einfach';
+document.querySelector('meta[name=theme-color]').content = szene.himmelfarbe;
+document.querySelector('#stups').addEventListener('pointerdown', (ereignis) => {
+  szene.stupse(ereignis.clientX < innerWidth / 2);
+});
 
 let aufnahme = null; // nur im Arbeitsspeicher, beim Schliessen der App weg
 let erklaert = false;
@@ -28,6 +40,7 @@ navigator.permissions
 /** Zeigt einen Zustand an. Jeder Knopf ist [Text, was beim Antippen passiert]; ohne Aktion ist er gesperrt. */
 function zeige(zustand, text, hauptKnopf, nebenKnopf) {
   app.dataset.zustand = zustand;
+  szene.setzeZustand(zustand);
   meldung.textContent = text;
   belege(haupt, hauptKnopf);
   belege(neben, nebenKnopf);
@@ -42,20 +55,9 @@ function belege(knopf, belegung) {
   knopf.disabled = !aktion;
 }
 
-function leereSpur() {
-  for (const strich of spur.children) strich.className = '';
-}
-
-/** Zeichnet die Lautstärke an die Stelle, bis zu der die Aufnahme schon reicht. */
-function zeichneSpur(pegel, bisher, fortschritt) {
-  const von = Math.floor(bisher * STRICHE);
-  const bis = Math.min(STRICHE - 1, Math.floor(fortschritt * STRICHE));
-  for (let i = von; i <= bis; i++) {
-    const strich = spur.children[i];
-    const vorher = strich.className ? Number(strich.style.getPropertyValue('--hoehe')) : 0;
-    strich.className = 'gehoert';
-    strich.style.setProperty('--hoehe', Math.max(vorher, pegel).toFixed(3));
-  }
+function zeigePegel(pegel) {
+  app.style.setProperty('--pegel', pegel.toFixed(3));
+  szene.setzePegel(pegel);
 }
 
 function tippeLauschen() {
@@ -67,7 +69,8 @@ async function lausche() {
   if (laufend) return;
   ton?.stopp();
   aufnahme = null;
-  leereSpur();
+  szene.setzeStelle(null);
+  szene.vergiss();
   laufend = new AbortController();
   const kontext = holeKontext();
   zeige('warten', erklaert ? texte.gleich : texte.warteAufErlaubnis, [texte.knopf.lauschen]);
@@ -83,8 +86,8 @@ async function lausche() {
       beiStueck(teil, fortschritt) {
         if (bisher === 0) meldung.textContent = texte.lauscht;
         const pegel = anzeigePegel(effektivwert(teil));
-        app.style.setProperty('--pegel', pegel.toFixed(3));
-        zeichneSpur(pegel, bisher, fortschritt);
+        zeigePegel(pegel);
+        szene.hoere(bisher, fortschritt, pegel);
         bisher = fortschritt;
       },
     });
@@ -96,12 +99,12 @@ async function lausche() {
     zeigeFehler(fehler.grund ?? 'unbekannt');
   } finally {
     laufend = null;
-    app.style.setProperty('--pegel', 0);
+    zeigePegel(0);
   }
 }
 
 function zeigeFehler(grund) {
-  leereSpur();
+  szene.vergiss();
   zeige('fehler', texte.fehler[grund] ?? texte.fehler.unbekannt, [texte.knopf.lauschen, tippeLauschen]);
 }
 
@@ -123,8 +126,7 @@ async function spieleAufnahme() {
   const beginn = kontext.currentTime;
   const laeufer = () => {
     if (ton !== dieser) return;
-    const stelle = ((kontext.currentTime - beginn) / dieser.dauer) * STRICHE;
-    [...spur.children].forEach((strich, i) => strich.classList.toggle('vorbei', i < stelle));
+    szene.setzeStelle(Math.min(1, (kontext.currentTime - beginn) / dieser.dauer));
     requestAnimationFrame(laeufer);
   };
   laeufer();
@@ -132,7 +134,7 @@ async function spieleAufnahme() {
   await dieser.ende;
   if (ton !== dieser) return;
   ton = null;
-  for (const strich of spur.children) strich.classList.remove('vorbei');
+  szene.setzeStelle(null);
   if (app.dataset.zustand === 'spielen') zeigeGefangen();
 }
 

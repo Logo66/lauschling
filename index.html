@@ -3,45 +3,21 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#f0b93a" />
+    <meta name="theme-color" content="#0a2e34" />
     <title>Lauschling</title>
     <link rel="stylesheet" href="/src/stil.css" />
   </head>
   <body>
     <main id="app" data-zustand="start">
-      <div class="nest">
-        <svg class="ei" viewBox="0 0 240 260" role="img" aria-label="Ein gesprenkeltes Ei mit einem eingerollten Trieb">
-          <ellipse class="schatten" cx="122" cy="240" rx="74" ry="11" />
-          <g class="koerper">
-            <path
-              class="trieb"
-              d="M126 74 C120 48 130 22 152 20 C172 18 182 38 170 50 C160 60 144 52 148 41"
-            />
-            <path
-              class="schale"
-              d="M112 68 C150 60 188 92 198 138 C209 188 180 238 124 240 C66 242 34 204 42 156 C49 112 76 76 112 68 Z"
-            />
-            <path
-              class="glanz"
-              d="M64 150 C68 124 84 104 104 95"
-            />
-            <g class="sprenkel">
-              <ellipse cx="150" cy="112" rx="9" ry="6" transform="rotate(28 150 112)" />
-              <ellipse cx="172" cy="150" rx="6" ry="9" transform="rotate(12 172 150)" />
-              <ellipse cx="126" cy="140" rx="5" ry="4" />
-              <ellipse cx="84" cy="176" rx="10" ry="7" transform="rotate(-30 84 176)" />
-              <ellipse cx="118" cy="206" rx="7" ry="5" transform="rotate(14 118 206)" />
-              <ellipse cx="158" cy="194" rx="11" ry="7" transform="rotate(-18 158 194)" />
-              <ellipse cx="70" cy="206" rx="4" ry="3" />
-              <ellipse cx="112" cy="172" rx="3" ry="3" />
-            </g>
-          </g>
-        </svg>
+      <div class="welt" aria-hidden="true">
+        <canvas id="hinten"></canvas>
+        <canvas id="ei"></canvas>
+        <canvas id="vorne"></canvas>
       </div>
+      <div id="stups"></div>
 
-      <div class="unten">
+      <div id="unten" class="unten">
         <p id="meldung" role="status"></p>
-        <div id="spur" class="spur" aria-hidden="true"></div>
         <div class="knoepfe">
           <button id="haupt" type="button"></button>
           <button id="neben" type="button" class="leise" hidden></button>

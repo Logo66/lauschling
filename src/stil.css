@@ -1,20 +1,18 @@
 :root {
-  --grund: #f0b93a;
-  --grund-tief: #dc9f22;
-  --tinte: #33193d;
-  --schale: #cfe8dc;
-  --sprenkel: #6f9c94;
-  --trieb: #4f7f5b;
-  --glut: #c8371f;
+  --creme: #fff4dc;
+  --tinte: #10292d;
+  --honig: #ffc764;
+  --koralle: #ff7a5c;
+  --boden: #0a2e34;
   --pegel: 0;
-  color-scheme: light;
+  color-scheme: dark;
 }
 
 * {
   box-sizing: border-box;
 }
 
-/* Sonst gewinnt "display: block" weiter unten gegen das hidden-Attribut. */
+/* Sonst gewinnt "display: grid" weiter unten gegen das hidden-Attribut. */
 [hidden] {
   display: none !important;
 }
@@ -23,204 +21,125 @@ html,
 body {
   height: 100%;
   margin: 0;
+  overflow: hidden;
 }
 
 body {
-  background: var(--grund);
-  color: var(--tinte);
-  font-family: ui-rounded, 'SF Pro Rounded', 'Nunito', system-ui, sans-serif;
+  background: var(--boden);
+  color: var(--creme);
+  font-family: ui-rounded, 'SF Pro Rounded', system-ui, sans-serif;
   -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
   overscroll-behavior: none;
 }
 
 #app {
-  min-height: 100dvh;
+  position: relative;
+  height: 100dvh;
+}
+
+.welt canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* Grösse und Ort setzt szene.js, passend zur Landschaft. */
+.welt #ei {
+  inset: auto;
+}
+
+#stups {
+  position: absolute;
+  inset: 0 0 45%;
+}
+
+/* Text und Knöpfe stehen auf dem dunklen Boden, damit man sie auch draussen gut liest. */
+.unten {
+  position: absolute;
+  inset: auto 0 0;
   max-width: 30rem;
   margin: 0 auto;
-  padding: max(1.5rem, env(safe-area-inset-top)) 1.5rem max(1.75rem, env(safe-area-inset-bottom));
+  padding: 0 1.25rem max(1.5rem, env(safe-area-inset-bottom));
   display: grid;
-  grid-template-rows: minmax(0, 1fr) auto;
-  gap: 1rem;
-}
-
-.nest {
-  display: grid;
-  place-items: center;
-  min-height: 0;
-}
-
-.ei {
-  width: min(68vw, 17rem);
-  max-height: 100%;
-  overflow: visible;
-}
-
-.schatten {
-  fill: var(--grund-tief);
-}
-
-.schale {
-  fill: var(--schale);
-}
-
-.sprenkel {
-  fill: var(--sprenkel);
-}
-
-.glanz,
-.trieb {
-  fill: none;
-  stroke-linecap: round;
-}
-
-.glanz {
-  stroke: #fff;
-  stroke-width: 9;
-  opacity: 0.75;
-}
-
-.trieb {
-  stroke: var(--trieb);
-  stroke-width: 11;
-}
-
-/* Beim Lauschen wächst das Ei mit der Lautstärke und der Trieb stellt sich auf. */
-.koerper {
-  transform-origin: 122px 238px;
-  transition: transform 90ms ease-out;
-}
-
-.trieb {
-  transform-origin: 126px 74px;
-  transition: transform 160ms ease-out;
-}
-
-[data-zustand='lauschen'] .koerper {
-  transform: scale(calc(1 + var(--pegel) * 0.09), calc(1 - var(--pegel) * 0.05));
-}
-
-[data-zustand='lauschen'] .trieb {
-  transform: rotate(-14deg) scale(calc(1.04 + var(--pegel) * 0.22));
-}
-
-[data-zustand='start'] .koerper {
-  animation: horchen 5s ease-in-out infinite;
-}
-
-@keyframes horchen {
-  0%,
-  72%,
-  100% {
-    transform: rotate(0);
-  }
-  78% {
-    transform: rotate(5deg);
-  }
-  90% {
-    transform: rotate(4deg);
-  }
-}
-
-.unten {
-  display: grid;
-  gap: 1.1rem;
+  gap: 0.9rem;
 }
 
 #meldung {
   margin: 0;
-  min-height: 5.4em;
+  min-height: 4.2em;
   display: grid;
   place-content: center;
-  font-size: 1.25rem;
-  line-height: 1.35;
-  font-weight: 600;
+  font-size: 1.2rem;
+  line-height: 1.32;
+  font-weight: 650;
+  letter-spacing: -0.012em;
   text-align: center;
   text-wrap: balance;
 }
 
-/* Die Tonspur füllt sich in drei Sekunden von links nach rechts: Zeit und Lautstärke in einem. */
-.spur {
-  height: 4.5rem;
-  display: flex;
-  align-items: center;
-  gap: 3px;
-}
-
-.spur i {
-  flex: 1;
-  height: 4px;
-  border-radius: 99px;
-  background: var(--grund-tief);
-}
-
-.spur i.gehoert {
-  height: calc(6px + var(--hoehe) * (100% - 6px));
-  background: var(--tinte);
-}
-
-[data-zustand='lauschen'] .spur i.gehoert,
-[data-zustand='spielen'] .spur i.vorbei {
-  background: var(--glut);
-}
-
 .knoepfe {
   display: grid;
-  gap: 0.6rem;
-  min-height: 7.6rem;
+  gap: 0.35rem;
+  min-height: 7.2rem;
   align-content: start;
 }
 
 button {
   font: inherit;
   font-size: 1.2rem;
-  font-weight: 700;
-  min-height: 3.6rem;
+  font-weight: 750;
+  letter-spacing: -0.01em;
+  min-height: 3.9rem;
   padding: 0.8rem 1.5rem;
   border: 0;
-  border-radius: 1.8rem 1.8rem 1.8rem 0.7rem;
-  background: var(--tinte);
-  color: #fff;
+  border-radius: 2rem;
+  background: var(--honig);
+  color: var(--tinte);
+  box-shadow:
+    inset 0 2px 0 rgb(255 255 255 / 0.55),
+    inset 0 -5px 0 rgb(180 84 30 / 0.28);
   cursor: pointer;
   touch-action: manipulation;
+  transition: transform 120ms ease-out;
 }
 
 button:active {
-  transform: translateY(2px);
+  transform: scale(0.97);
 }
 
 button:focus-visible {
-  outline: 3px solid var(--tinte);
+  outline: 3px solid var(--creme);
   outline-offset: 3px;
 }
 
 button:disabled {
-  background: var(--glut);
-  opacity: 1;
   cursor: default;
+}
+
+/* Beim Lauschen glüht der Knopf mit der Lautstärke. */
+[data-zustand='lauschen'] #haupt {
+  background: var(--koralle);
+  box-shadow: 0 0 0 calc(var(--pegel) * 14px) rgb(255 122 92 / 0.3);
 }
 
 button.leise {
   background: transparent;
-  color: var(--tinte);
+  box-shadow: none;
+  color: var(--creme);
   min-height: 3rem;
   font-size: 1.05rem;
+  font-weight: 650;
 }
 
 @media (max-height: 34rem) {
   #meldung {
-    min-height: 3em;
+    min-height: 2.8em;
     font-size: 1.1rem;
   }
-  .spur {
-    height: 3rem;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .koerper,
-  .trieb {
-    animation: none !important;
-    transform: none !important;
-    transition: none;
+  .unten {
+    gap: 0.5rem;
   }
 }
