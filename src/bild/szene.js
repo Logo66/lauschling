@@ -1,5 +1,6 @@
 import { baueEi } from './ei.js';
 import {
+  familienFarben,
   kammLinie,
   maleBlumen,
   maleBoden,
@@ -36,6 +37,9 @@ export function baueSzene({ hinten, ei, vorne, unten, stimmung }) {
   let stups = 0;
   let stupsTempo = 0;
   let stelle = null; // beim Abspielen: 0..1
+  let knospen = farben.knospen;
+  let freudeSeit = null;
+  let samen = []; // was beim Freilassen davonfliegt
 
   const halme = Array.from({ length: HALME }, (_, i) => ({
     ruhe: 9 + streu(i) * 13,
@@ -82,8 +86,31 @@ export function baueSzene({ hinten, ei, vorne, unten, stimmung }) {
       halm.leucht += ((gespielt ? 1 : 0) - halm.leucht) * 0.18;
       const x = rand + i * abstand;
       const wind = ruhig.matches ? 0.1 : Math.sin(zeit * 1.4 + i * 0.35) * 0.35 + (streu(i + 80) - 0.5) * 0.5;
-      maleHalm(cVorne, i, x, kammLinie(x, mass), halm.hoehe, wind, halm.leucht, farben);
+      maleHalm(cVorne, i, x, kammLinie(x, mass), halm.hoehe, wind, halm.leucht, farben.halm, knospen);
     });
+  }
+
+  function bewegeSamen(schritt) {
+    samen = samen.filter((einer) => (einer.rest -= schritt) > 0);
+    for (const einer of samen) {
+      einer.x += (einer.seite + Math.sin(einer.rest * 5 + einer.seite) * 14) * schritt;
+      einer.y -= einer.auf * schritt;
+      cVorne.globalAlpha = Math.min(1, einer.rest);
+      cVorne.fillStyle = einer.farbe;
+      cVorne.beginPath();
+      cVorne.arc(einer.x, einer.y, einer.gross, 0, 7);
+      cVorne.fill();
+    }
+    cVorne.globalAlpha = 1;
+  }
+
+  /** Das Ei hüpft ein paarmal und kommt zur Ruhe. */
+  function huepfe(jetzt) {
+    if (freudeSeit === null) return;
+    const t = (jetzt - freudeSeit) / 1000;
+    const hoch = t > 2.6 ? 0 : Math.abs(Math.sin(t * 6.5)) * 34 * Math.exp(-t * 1.1);
+    ei.style.transform = hoch ? `translateY(${-hoch}px)` : '';
+    if (!hoch && t > 2.6) freudeSeit = null;
   }
 
   /** Sporen schweben umher. Beim Lauschen zieht das Ei sie an. */
@@ -134,6 +161,7 @@ export function baueSzene({ hinten, ei, vorne, unten, stimmung }) {
     stupsTempo = (stupsTempo - stups * 0.16) * 0.92;
     stups += stupsTempo;
 
+    huepfe(jetzt);
     eiBild?.zeichne({
       kante: Math.round(mass.kante * schaerfe),
       zeit,
@@ -149,6 +177,7 @@ export function baueSzene({ hinten, ei, vorne, unten, stimmung }) {
     if (!ruhig.matches) bewegeSporen(zeit, schritt);
     maleBoden(cVorne, mass, farben);
     bewegeHalme(zeit);
+    bewegeSamen(schritt);
   }
 
   new ResizeObserver(vermesse).observe(document.body);
@@ -173,6 +202,31 @@ export function baueSzene({ hinten, ei, vorne, unten, stimmung }) {
     },
     vergiss() {
       for (const halm of halme) halm.gehoert = null;
+      knospen = farben.knospen;
+    },
+    /** Färbt das Klanggras passend zum Geräusch. */
+    faerbe(familie) {
+      knospen = familienFarben[familie] ?? farben.knospen;
+    },
+    /** Die Knospen lösen sich und fliegen davon: Diese Aufnahme gibt es nicht mehr. */
+    lasseFrei() {
+      halme.forEach((halm, i) => {
+        if (halm.gehoert === null) return;
+        const x = 10 + (i * (mass.b - 20)) / (HALME - 1);
+        samen.push({
+          x,
+          y: kammLinie(x, mass) - halm.hoehe,
+          seite: (Math.random() - 0.3) * 60,
+          auf: 70 + Math.random() * 130,
+          gross: 2 + Math.random() * 2.5,
+          rest: 1.6 + Math.random() * 1.6,
+          farbe: knospen[i % 3],
+        });
+      });
+      this.vergiss();
+    },
+    freue() {
+      if (!ruhig.matches) freudeSeit = performance.now();
     },
     setzeStelle(neu) {
       stelle = neu;

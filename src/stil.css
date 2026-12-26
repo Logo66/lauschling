@@ -134,6 +134,23 @@ button.leise {
   font-weight: 650;
 }
 
+/* Nur mit ?pruefen=1 zu sehen */
+.pruefansicht {
+  position: fixed;
+  top: max(0.5rem, env(safe-area-inset-top));
+  left: 0.5rem;
+  margin: 0;
+  padding: 0.6rem 0.8rem;
+  max-width: calc(100vw - 1rem);
+  border-radius: 0.8rem;
+  background: rgb(6 29 37 / 0.82);
+  color: var(--creme);
+  font-size: 0.72rem;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  pointer-events: none;
+}
+
 @media (max-height: 34rem) {
   #meldung {
     min-height: 2.8em;

@@ -27,6 +27,15 @@ export const stimmungen = {
   },
 };
 
+/** Jede Familie färbt das Klanggras anders. */
+export const familienFarben = {
+  wasser: ['#5cc8ff', '#b4f0ff', '#8fb8ff'],
+  tier: ['#b9ec63', '#ffe36e', '#7fe0a0'],
+  motor: ['#ff5a36', '#ffae35', '#ff8a5c'],
+  klopfen: ['#ffd84f', '#d9b3ff', '#fff0b8'],
+  wind: ['#ffffff', '#d6e4ff', '#ecdcff'],
+};
+
 /** Immer gleicher Zufall: dieselbe Zahl gibt dasselbe Ergebnis, damit nichts herumspringt. */
 export const streu = (n) => {
   const x = Math.sin(n * 127.1 + 11.7) * 43758.5453;
@@ -177,12 +186,12 @@ export function maleBoden(c, mass, farben) {
 }
 
 /** Ein Halm Klanggras. leucht (0..1) = gerade gehört oder gerade abgespielt. */
-export function maleHalm(c, i, x, y, hoehe, wind, leucht, farben) {
+export function maleHalm(c, i, x, y, hoehe, wind, leucht, farbe, knospen) {
   const spitzeX = x + wind * hoehe * 0.3;
   const spitzeY = y - hoehe;
-  const knospe = farben.knospen[Math.floor(streu(i + 40) * 3)];
+  const knospe = knospen[Math.floor(streu(i + 40) * 3)];
 
-  c.fillStyle = farben.halm;
+  c.fillStyle = farbe;
   c.beginPath();
   c.moveTo(x - 1.9, y + 5);
   c.quadraticCurveTo(x - 1.4, y - hoehe * 0.55, spitzeX, spitzeY);

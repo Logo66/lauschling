@@ -1,4 +1,5 @@
 import { baueSzene, stimmungUm } from './bild/szene.js';
+import { baueGehoer } from './erkennen/gehoer.js';
 import { texte } from './texte/index.js';
 import { anzeigePegel, effektivwert, istStille } from './ton/klang.js';
 import { nimmAuf } from './ton/aufnahme.js';
@@ -23,6 +24,15 @@ document.querySelector('meta[name=theme-color]').content = szene.himmelfarbe;
 document.querySelector('#stups').addEventListener('pointerdown', (ereignis) => {
   szene.stupse(ereignis.clientX < innerWidth / 2);
 });
+
+// Das Gehör lädt schon im Hintergrund, damit es beim ersten Geräusch bereit ist.
+const gehoer = baueGehoer();
+gehoer.lade().catch(() => {}); // Klappt es jetzt nicht, versucht es die erste Aufnahme nochmal.
+
+let pruefansicht = null;
+if (new URLSearchParams(location.search).has('pruefen')) {
+  import('./pruefansicht.js').then(async (teil) => (pruefansicht = await teil.bauePruefansicht()));
+}
 
 let aufnahme = null; // nur im Arbeitsspeicher, beim Schliessen der App weg
 let erklaert = false;
@@ -92,15 +102,42 @@ async function lausche() {
       },
     });
 
+    zeigePegel(0);
     if (istStille(ergebnis.werte)) return zeigeFehler('stille');
-    aufnahme = ergebnis;
-    zeigeGefangen();
+    await erkenne(ergebnis);
   } catch (fehler) {
     zeigeFehler(fehler.grund ?? 'unbekannt');
   } finally {
     laufend = null;
     zeigePegel(0);
   }
+}
+
+/** Entscheidet, was mit der Aufnahme passiert. Bis hier liegt sie nur im Arbeitsspeicher. */
+async function erkenne(neue) {
+  zeige('erkennen', texte.erkennt, [texte.knopf.erkennt]);
+  let gehoert;
+  try {
+    gehoert = await gehoer.erkenne(neue);
+  } catch (fehler) {
+    // Ohne Gehör wissen wir nicht, ob eine Stimme dabei ist. Also weg damit.
+    neue.werte.fill(0);
+    console.error(fehler);
+    return zeigeFehler('gehoer');
+  }
+  pruefansicht?.(gehoert, gehoer.zeiten);
+
+  if (gehoert.art === 'stimme' || gehoert.art === 'lachen') {
+    neue.werte.fill(0);
+    szene.lasseFrei();
+    if (gehoert.art === 'lachen') szene.freue();
+    zeige(gehoert.art, texte[gehoert.art], [texte.knopf.nochmal, tippeLauschen]);
+    return;
+  }
+
+  aufnahme = { ...neue, familie: gehoert.familie ?? null };
+  szene.faerbe(aufnahme.familie);
+  zeigeGefangen();
 }
 
 function zeigeFehler(grund) {
@@ -111,7 +148,7 @@ function zeigeFehler(grund) {
 function zeigeGefangen() {
   zeige(
     'gefangen',
-    texte.gefangen,
+    texte.familie[aufnahme.familie] ?? texte.unbekannt,
     [texte.knopf.anhoeren, spieleAufnahme],
     [texte.knopf.nochmal, tippeLauschen],
   );

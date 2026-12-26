@@ -45,6 +45,30 @@ export function verstaerkung(werte) {
 }
 
 /**
+ * Rechnet eine Aufnahme auf weniger Werte pro Sekunde um.
+ * Zu hohe Töne werden dabei weggefiltert, sonst entstehen Geistertöne.
+ */
+export function aufRate(werte, vonRate, zuRate) {
+  if (vonRate === zuRate) return werte.slice();
+  const schritt = vonRate / zuRate;
+  const grenze = Math.min(1, 1 / schritt) * 0.94;
+  const breite = Math.ceil(16 / grenze);
+  return Float32Array.from({ length: Math.floor(werte.length / schritt) }, (_, n) => {
+    const mitte = n * schritt;
+    let summe = 0;
+    let gewicht = 0;
+    for (let i = Math.max(0, Math.ceil(mitte - breite)); i <= Math.min(werte.length - 1, mitte + breite); i++) {
+      const x = i - mitte;
+      const bogen = Math.PI * x * grenze;
+      const g = (x === 0 ? 1 : Math.sin(bogen) / bogen) * (0.5 + 0.5 * Math.cos((Math.PI * x) / breite));
+      summe += werte[i] * g;
+      gewicht += g;
+    }
+    return summe / gewicht;
+  });
+}
+
+/**
  * Sammelt Mikrofon-Stücke, bis die gewünschte Dauer voll ist.
  * Der Vorlauf wird weggeworfen: darin stecken der Fingertipp und das Knacken beim Einschalten.
  */

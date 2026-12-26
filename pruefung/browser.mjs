@@ -2,7 +2,7 @@
 // Aufruf: npm run pruefe:browser            (optional: Ordner für Bildschirmfotos dahinter)
 // Veröffentlichte App prüfen: vorher die Umgebungsvariable ADRESSE auf ihre Adresse setzen.
 // Ersetzt keinen Test am Handy: Mikrofon, Lautsprecher und Browser sind dort anders.
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -29,7 +29,7 @@ function pruefe(name, ok, wert = '') {
  * WAV-Datei mit einem Ton, die Chrome als Mikrofon benutzt.
  * Länger als eine Aufnahme, denn beim Wiederholen der Datei entsteht eine unsaubere Nahtstelle.
  */
-function schreibeWav(name, hoehe) {
+function schreibeWav(name, hoehe, form) {
   const rate = 48000;
   const anzahl = rate * 12;
   const daten = Buffer.alloc(44 + anzahl * 2);
@@ -46,7 +46,7 @@ function schreibeWav(name, hoehe) {
   daten.write('data', 36);
   daten.writeUInt32LE(daten.length - 44, 40);
   for (let i = 0; i < anzahl; i++) {
-    daten.writeInt16LE(Math.round(hoehe * 32767 * Math.sin((2 * Math.PI * 440 * i) / rate)), 44 + i * 2);
+    daten.writeInt16LE(Math.round(hoehe * 32767 * (form ? form() : Math.sin((2 * Math.PI * 440 * i) / rate))), 44 + i * 2);
   }
   const pfad = join(ablage, name);
   writeFileSync(pfad, daten);
@@ -89,26 +89,37 @@ async function starteChrome(name, extra) {
   let nummer = 0;
   const offen = new Map();
   const meldungen = [];
+  const anfragen = [];
   draht.addEventListener('message', ({ data }) => {
     const nachricht = JSON.parse(data);
     if (nachricht.id) {
       const { fertig, schief } = offen.get(nachricht.id);
       offen.delete(nachricht.id);
       nachricht.error ? schief(new Error(nachricht.error.message)) : fertig(nachricht.result);
+    } else if (nachricht.method === 'Target.attachedToTarget') {
+      // Der Rechenteil (Worker) hat eigene Verbindungen. Auch die beobachten wir, von Anfang an.
+      const { sessionId } = nachricht.params;
+      sende('Network.enable', {}, sessionId)
+        .then(() => sende('Runtime.runIfWaitingForDebugger', {}, sessionId))
+        .catch((fehler) => meldungen.push(`Beobachten klappt nicht: ${fehler.message}`));
+    } else if (nachricht.method === 'Network.requestWillBeSent') {
+      anfragen.push(nachricht.params.request);
     } else if (nachricht.method === 'Runtime.exceptionThrown') {
       meldungen.push(nachricht.params.exceptionDetails.exception?.description ?? 'Fehler');
     } else if (nachricht.method === 'Runtime.consoleAPICalled' && nachricht.params.type === 'error') {
       meldungen.push(nachricht.params.args.map((a) => a.description ?? a.value).join(' '));
     }
   });
-  const sende = (method, params = {}) =>
+  const sende = (method, params = {}, sessionId = undefined) =>
     new Promise((fertig, schief) => {
       offen.set(++nummer, { fertig, schief });
-      draht.send(JSON.stringify({ id: nummer, method, params }));
+      draht.send(JSON.stringify({ id: nummer, method, params, sessionId }));
     });
 
   await sende('Page.enable');
   await sende('Runtime.enable');
+  await sende('Network.enable');
+  await sende('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: true, flatten: true });
   await sende('Emulation.setDeviceMetricsOverride', {
     width: 390,
     height: 760,
@@ -130,6 +141,7 @@ async function starteChrome(name, extra) {
 
   return {
     meldungen,
+    anfragen,
     sende,
     rechne,
     async oeffne(url) {
@@ -146,6 +158,9 @@ async function starteChrome(name, extra) {
     },
     zustand(name_, ms) {
       return this.bis(`document.querySelector('#app')?.dataset.zustand === '${name_}'`, ms);
+    },
+    text() {
+      return rechne("document.querySelector('#meldung').textContent");
     },
     async tippe(auswahl) {
       const { x, y } = await rechne(`(() => {
@@ -210,8 +225,10 @@ async function aufnehmenUndAbspielen(url) {
     await chrome.foto('3-lauschen');
     const pegel = await chrome.rechne("Number(document.querySelector('#app').style.getPropertyValue('--pegel'))");
     pruefe('Pegel schlägt aus', pegel > 0.3, pegel);
-    pruefe('Aufnahme wird fertig', await chrome.zustand('gefangen'));
+    pruefe('Aufnahme wird fertig', await chrome.bis("['erkennen', 'gefangen'].includes(document.querySelector('#app').dataset.zustand)"));
     const dauer = (Date.now() - beginn) / 1000;
+    pruefe('Gehör gibt eine Antwort', await chrome.zustand('gefangen', 25000));
+    pruefe('Prüfton ist unbekannt, aber spannend', (await chrome.text()).includes('spannend'), await chrome.text());
     pruefe('Lauschen dauert gut 3 Sekunden', dauer > 2.8 && dauer < 4.5, `${dauer.toFixed(1)} s`);
     pruefe('Mikrofon ist danach aus', await chrome.rechne("spuren.length === 1 && spuren.every((s) => s.readyState === 'ended')"));
     await chrome.foto('4-gefangen');
@@ -248,6 +265,8 @@ async function aufnehmenUndAbspielen(url) {
     await chrome.tippe('#neben');
     pruefe('Nochmal lauschen geht ohne neue Erklärung', await chrome.zustand('lauschen', 2000));
     pruefe('Zweite Aufnahme wird fertig', await chrome.zustand('gefangen'));
+    const fremd = chrome.anfragen.filter(({ url: ziel, method }) => /^https?:/.test(ziel) && (method !== 'GET' || new URL(ziel).host !== new URL(url).host));
+    pruefe('Nichts wird verschickt, nichts von fremden Servern geladen', chrome.anfragen.some(({ url: ziel }) => ziel.endsWith('.bin')) && fremd.length === 0, `${chrome.anfragen.length} Anfragen, ${fremd.length} fremde`);
     pruefe('Keine Fehlermeldungen im Browser', chrome.meldungen.length === 0, chrome.meldungen.join(' | '));
   } finally {
     await chrome.schliesse();
@@ -280,6 +299,46 @@ async function stummesMikrofon(url) {
     await chrome.tippe('#haupt');
     if (await chrome.zustand('erklaeren', 400)) await chrome.tippe('#haupt');
     pruefe('Stummes Mikrofon: Meldung statt leerer Aufnahme', await chrome.zustand('fehler'));
+  } finally {
+    await chrome.schliesse();
+  }
+}
+
+/** Windows spricht einen Satz. Die App muss ihn sofort wieder freilassen. */
+async function spracheWirdFreigelassen(url) {
+  const datei = join(ablage, 'sprache.wav');
+  execFileSync('powershell.exe', ['-NoProfile', '-Command', `Add-Type -AssemblyName System.Speech;
+    $s = New-Object System.Speech.Synthesis.SpeechSynthesizer; $s.SetOutputToWaveFile('${datei}');
+    $s.Speak('Hallo, kannst du mich hören? Ich gehe jetzt an den Bach und nehme dir etwas auf. Bis später, mach es gut.'); $s.Dispose()`]);
+  const chrome = await starteChrome('sprache', [erlaubt, `--use-file-for-fake-audio-capture=${datei}`]);
+  try {
+    await chrome.sende('Page.addScriptToEvaluateOnNewDocument', {
+      source: `const alt = Float32Array.prototype.fill; window.geloescht = 0;
+        Float32Array.prototype.fill = function (w, ...r) { if (w === 0 && this.length > 100000) window.geloescht++; return alt.call(this, w, ...r); };`,
+    });
+    await chrome.oeffne(url);
+    await chrome.tippe('#haupt');
+    if (await chrome.zustand('erklaeren', 400)) await chrome.tippe('#haupt');
+    pruefe('Sprache wird als Stimme erkannt', await chrome.zustand('stimme', 30000), await chrome.text());
+    await warte(350);
+    await chrome.foto('7-stimme');
+    pruefe('Text: Stimmen lasse ich wieder frei.', (await chrome.text()) === 'Stimmen lasse ich wieder frei.');
+    pruefe('Aufnahme mit Stimme ist gelöscht und nicht abspielbar', (await chrome.rechne("window.geloescht === 1 && document.querySelector('#neben').hidden && !document.querySelector('#haupt').textContent.includes('Anhören')")));
+  } finally {
+    await chrome.schliesse();
+  }
+}
+
+async function rauschenWirdErkannt(url) {
+  const chrome = await starteChrome('rauschen', [erlaubt, `--use-file-for-fake-audio-capture=${schreibeWav('rauschen.wav', 0.2, () => Math.random() * 2 - 1)}`]);
+  try {
+    await chrome.oeffne(url);
+    await chrome.tippe('#haupt');
+    if (await chrome.zustand('erklaeren', 400)) await chrome.tippe('#haupt');
+    pruefe('Rauschen wird erkannt und behalten', await chrome.zustand('gefangen', 30000));
+    pruefe('Rauschen gilt als Wasser oder Wind', /Wasser|rauscht/.test(await chrome.text()), await chrome.text());
+    pruefe('Prüfansicht zeigt Zahlen', await chrome.bis("/erkennen \\d+ ms/.test(document.querySelector('.pruefansicht')?.textContent)"), (await chrome.rechne("document.querySelector('.pruefansicht')?.textContent.split('\\n')[1]")) ?? '');
+    await chrome.foto('8-rauschen');
   } finally {
     await chrome.schliesse();
   }
@@ -326,6 +385,13 @@ try {
     stummesMikrofon(url),
     lautstaerke(quellen.resolvedUrls.local[0]),
   ]);
+  // Zweite Gruppe erst danach, damit sich nicht zu viele Browser gegenseitig bremsen
+  laeufe.push(
+    ...(await Promise.allSettled([
+      rauschenWirdErkannt(`${url}?stunde=12&pruefen=1`),
+      ...(process.platform === 'win32' ? [spracheWirdFreigelassen(`${url}?stunde=22`)] : []),
+    ])),
+  );
   for (const lauf of laeufe) {
     if (lauf.status === 'rejected') pruefe('Prüfung lief durch', false, lauf.reason.message);
   }

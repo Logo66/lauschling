@@ -6,12 +6,23 @@ export default {
   warteAufErlaubnis: 'Dein Handy fragt jetzt nach dem Mikrofon.',
   gleich: 'Psst …',
   lauscht: 'Ganz Ohr!',
-  gefangen: 'Hab ich! Willst du es hören?',
+  erkennt: 'Mmh, was ist denn das?',
+  familie: {
+    wasser: 'Wasser! Das kitzelt so schön.',
+    tier: 'Ein Tier! Ob es mich auch hört?',
+    motor: 'Brumm! Da läuft ein Motor.',
+    klopfen: 'Klonk! Das klingt herrlich.',
+    wind: 'Huiii, da rauscht etwas!',
+  },
+  unbekannt: 'Das kenne ich nicht, schmeckt aber spannend.',
+  stimme: 'Stimmen lasse ich wieder frei.',
+  lachen: 'Hihi! Lachen macht mich froh. Das behältst du für dich.',
   spielt: 'So klang das.',
 
   knopf: {
     lauschen: 'Lausch mal',
     lauscht: 'Ich lausche …',
+    erkennt: 'Ich überlege …',
     einverstanden: 'Ist gut',
     anhoeren: 'Anhören',
     stopp: 'Stopp',
@@ -26,6 +37,7 @@ export default {
     unsicher: 'Das Mikrofon geht nur über eine sichere Adresse, die mit https beginnt.',
     unterbrochen: 'Da kam etwas dazwischen. Versuch es nochmal.',
     stille: 'Ich habe gar nichts gehört. Geh etwas näher ran.',
+    gehoer: 'Mein Gehör ist noch nicht geladen. Prüf dein Internet, dann versuch es nochmal.',
     unbekannt: 'Das hat nicht geklappt. Versuch es nochmal.',
   },
 };
