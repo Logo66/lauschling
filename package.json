@@ -1,0 +1,16 @@
+{
+  "name": "lauschling",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "vite",
+    "bauen": "vite build",
+    "test": "vitest run",
+    "pruefe:browser": "node pruefung/browser.mjs"
+  },
+  "devDependencies": {
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}
